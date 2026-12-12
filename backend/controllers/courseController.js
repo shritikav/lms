@@ -26,15 +26,44 @@ export const createCourse = async (req, res) => {
 
 export const getPublishedCourses = async (req, res) => {
     try {
-        const courses = await Course.find({ isPublished: true }).select("-quiz").populate("lectures reviews")
+        const courses = await Course.find({ isPublished: true }).select("-quiz").populate("lectures reviews").lean()
         if (!courses) {
             return res.status(404).json({ message: "Course not found" })
+        }
+
+        // Public course listings may expose preview videos, but must not expose
+        // the media URLs for lessons that require enrollment.
+        for (const course of courses) {
+            course.lectures = (course.lectures || []).map(lecture => {
+                if (!lecture.isPreviewFree) {
+                    const { videoUrl, ...lockedLecture } = lecture
+                    return lockedLecture
+                }
+                return lecture
+            })
         }
 
         return res.status(200).json(courses)
 
     } catch (error) {
         return res.status(500).json({ message: `Failed to get All  courses ${error}` })
+    }
+}
+
+export const getCourseLectures = async (req, res) => {
+    try {
+        const course = await Course.findById(req.params.courseId).populate("lectures")
+        if (!course) return res.status(404).json({ message: "Course not found" })
+
+        const isCreator = course.creator.toString() === req.userId.toString()
+        const isEnrolled = course.enrolledStudents.some(studentId => studentId.toString() === req.userId.toString())
+        if (!isCreator && !isEnrolled) {
+            return res.status(403).json({ message: "Enroll in this course to watch all lectures." })
+        }
+
+        return res.status(200).json({ lectures: course.lectures })
+    } catch (error) {
+        return res.status(500).json({ message: "Failed to load course lectures." })
     }
 }
 
@@ -162,7 +191,10 @@ export const editLecture = async (req, res) => {
         }
         let videoUrl
         if (req.file) {
-            videoUrl = `${req.protocol}://${req.get('host')}/public/${req.file.filename}`
+            videoUrl = await uploadOnCloudinary(req.file.path)
+            if (!videoUrl) {
+                return res.status(502).json({ message: "Video upload failed. Check the Cloudinary settings on the backend." })
+            }
             lecture.videoUrl = videoUrl
         }
         if (lectureTitle) {

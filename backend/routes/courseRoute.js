@@ -1,12 +1,13 @@
 import express from "express"
 import isAuth from "../middlewares/isAuth.js"
-import { createCourse, createLecture, editCourse, editLecture, getCourseById, getCourseLecture, getCreatorById, getCreatorCourses, getPublishedCourses, removeCourse, removeLecture } from "../controllers/courseController.js"
+import { createCourse, createLecture, editCourse, editLecture, getCourseById, getCourseLecture, getCourseLectures, getCreatorById, getCreatorCourses, getPublishedCourses, removeCourse, removeLecture } from "../controllers/courseController.js"
 import upload from "../middlewares/multer.js"
 
 let courseRouter = express.Router()
 
 courseRouter.post("/create",isAuth,createCourse)
 courseRouter.get("/getpublishedcourses",getPublishedCourses)
+courseRouter.get("/getcourselectures/:courseId",isAuth,getCourseLectures)
 courseRouter.get("/getcreatorcourses",isAuth,getCreatorCourses)
 courseRouter.post("/editcourse/:courseId",isAuth,upload.single("thumbnail"),editCourse)
 courseRouter.get("/getcourse/:courseId",isAuth,getCourseById)
