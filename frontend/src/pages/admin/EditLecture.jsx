@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useParams } from 'react-router-dom'
 import { serverUrl } from '../../App'
 import { setLectureData } from '../../redux/lectureSlice'
+import { setCourseData } from '../../redux/courseSlice'
 import { toast } from 'react-toastify'
 import { ClipLoader } from 'react-spinners'
 function EditLecture() {
@@ -12,6 +13,7 @@ function EditLecture() {
     const [loading1,setLoading1]= useState(false)
     const {courseId , lectureId} = useParams()
     const {lectureData} = useSelector(state=>state.lecture)
+    const {courseData} = useSelector(state=>state.course)
     const dispatch = useDispatch()
     const selectedLecture = lectureData.find(lecture => lecture._id === lectureId)
     const [videoUrl,setVideoUrl] = useState(null)
@@ -29,9 +31,20 @@ function EditLecture() {
       try {
         const result = await axios.post(serverUrl + `/api/course/editlecture/${lectureId}` , formData , {withCredentials:true})
         console.log(result.data)
-        dispatch(setLectureData([...lectureData,result.data]))
+        dispatch(setLectureData(lectureData.map(lecture =>
+          lecture._id === result.data._id ? result.data : lecture
+        )))
+        dispatch(setCourseData(courseData.map(course => course._id === courseId
+          ? {
+              ...course,
+              lectures: (course.lectures || []).map(lecture =>
+                lecture?._id === result.data._id ? result.data : lecture
+              ),
+            }
+          : course
+        )))
         toast.success("Lecture Updated")
-        navigate("/courses")
+        navigate(`/createlecture/${courseId}`)
         setLoading(false)
       } catch (error) {
         console.log(error)
