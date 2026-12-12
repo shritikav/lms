@@ -4,8 +4,6 @@ const JWT_SECRET = process.env.JWT_SECRET || "default_secret_key_change_in_produ
 const isAuth = async (req, res, next) => {
   try {
 
-    console.log("COOKIES RECEIVED:", req.cookies);   // <── ADD THIS LINE
-
     let { token } = req.cookies;
 
     if (!token) {
