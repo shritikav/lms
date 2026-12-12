@@ -59,6 +59,7 @@ function App() {
         <Route path='/allcourses' element={userData ? <AllCouses /> : <Navigate to={"/signup"} />} />
         <Route path='/searchwithai' element={userData ? <SearchWithAI /> : <Navigate to={"/signup"} />} />
         <Route path='/viewcourse/:courseId' element={userData ? <ViewCourse /> : <Navigate to={"/signup"} />} />
+        <Route path='/preview/:courseId' element={userData ? <ViewLecture /> : <Navigate to={"/signup"} />} />
         <Route path='/editprofile' element={userData ? <EditProfile /> : <Navigate to={"/signup"} />} />
         <Route
           path="/enrolledcourses"

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { FaPlayCircle } from 'react-icons/fa';
 import { FaArrowLeftLong } from "react-icons/fa6";
 import { toast } from 'react-toastify';
@@ -9,6 +9,7 @@ import { serverUrl } from '../App';
 
 function ViewLecture() {
   const { courseId } = useParams();
+  const location = useLocation();
   const { courseData } = useSelector((state) => state.course);
   const { userData } = useSelector((state) => state.user);
   const selectedCourse = courseData?.find((course) => course._id === courseId);
@@ -18,6 +19,7 @@ function ViewLecture() {
   const [loading, setLoading] = useState(true);
 
   const hasFullAccess = useMemo(() => {
+    if (location.pathname.startsWith('/preview/')) return false;
     if (!selectedCourse || !userData?._id) return false;
     const creatorId = selectedCourse.creator?._id || selectedCourse.creator;
     const isCreator = String(creatorId) === String(userData._id);
@@ -25,7 +27,7 @@ function ViewLecture() {
       String(enrollment?._id || enrollment) === String(courseId)
     );
     return isCreator || isEnrolled;
-  }, [selectedCourse, userData, courseId]);
+  }, [selectedCourse, userData, courseId, location.pathname]);
 
   const courseCreator = userData?._id === (selectedCourse?.creator?._id || selectedCourse?.creator)
     ? userData

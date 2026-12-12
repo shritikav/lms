@@ -190,7 +190,7 @@ function ViewCourse() {
                 </button>
               ) : (
                 <>
-                  <button className="bg-green-200 text-green-600 px-6 py-2 rounded hover:bg-gray-100 hover:border mt-3" onClick={() => navigate(`/viewlecture/${courseId}`)}>
+                  <button className="bg-green-200 text-green-600 px-6 py-2 rounded hover:bg-gray-100 hover:border mt-3" onClick={() => navigate(`/preview/${courseId}`)}>
                     Watch Preview
                   </button>
                   <button className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 mt-3" onClick={handleBuy}>
