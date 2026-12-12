@@ -73,12 +73,6 @@ function EnrolledCourse() {
                 >
                   Watch Now
                 </button>
-                <button
-                  className="px-[10px] text-center py-[10px] border-2 border-indigo-700 text-indigo-700 rounded-[10px] text-[15px] mt-[10px] ml-2 hover:bg-indigo-50"
-                  onClick={() => navigate(`/quiz/${course._id}`)}
-                >
-                  Take Quiz
-                </button>
               </div>
             </div>
           ))}

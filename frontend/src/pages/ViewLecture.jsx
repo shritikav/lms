@@ -27,6 +27,16 @@ function ViewLecture() {
     ? userData
     : null;
 
+  const goBack = () => {
+    if (previewOnly) {
+      navigate(`/viewcourse/${courseId}`);
+    } else if (userData?.role === 'student') {
+      navigate('/enrolledcourses');
+    } else {
+      navigate(`/addcourses/${courseId}`);
+    }
+  };
+
   useEffect(() => {
     if (!selectedCourse) return;
     let cancelled = false;
@@ -135,7 +145,7 @@ function ViewLecture() {
       <div className="w-full md:w-2/3 bg-white rounded-2xl shadow-md p-6 border border-gray-200">
         <div className="mb-6">
           <h1 className="text-2xl font-bold flex items-center gap-5 text-gray-800">
-            <FaArrowLeftLong className="text-black w-[22px] h-[22px] cursor-pointer" onClick={() => navigate(-1)} />
+            <FaArrowLeftLong className="text-black w-[22px] h-[22px] cursor-pointer" onClick={goBack} />
             {selectedCourse?.title}
           </h1>
           <div className="mt-2 flex gap-4 text-sm text-gray-500 font-medium">
