@@ -1,5 +1,5 @@
 import axios from 'axios'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { FaArrowLeft } from "react-icons/fa"
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -17,8 +17,20 @@ function EditLecture() {
     const dispatch = useDispatch()
     const selectedLecture = lectureData.find(lecture => lecture._id === lectureId)
     const [videoUrl,setVideoUrl] = useState(null)
+    const [videoPreviewUrl, setVideoPreviewUrl] = useState(selectedLecture.videoUrl || "")
     const [lectureTitle,setLectureTitle] = useState(selectedLecture.lectureTitle)
     const [isPreviewFree,setIsPreviewFree] = useState(false)
+
+    useEffect(() => {
+      if (!videoUrl) {
+        setVideoPreviewUrl(selectedLecture.videoUrl || "")
+        return
+      }
+
+      const localPreviewUrl = URL.createObjectURL(videoUrl)
+      setVideoPreviewUrl(localPreviewUrl)
+      return () => URL.revokeObjectURL(localPreviewUrl)
+    }, [videoUrl, selectedLecture.videoUrl])
 
     const formData = new FormData()
     formData.append("lectureTitle",lectureTitle)
@@ -44,7 +56,7 @@ function EditLecture() {
           : course
         )))
         toast.success("Lecture Updated")
-        navigate(`/createlecture/${courseId}`)
+        setVideoUrl(null)
         setLoading(false)
       } catch (error) {
         console.log(error)
@@ -111,14 +123,24 @@ function EditLecture() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Video *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Current video / Replace video (optional)</label>
             <input
               type="file"
-              required
               accept='video/*'
               className="w-full border border-gray-300 rounded-md p-2 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:bg-gray-700 file:text-[white] hover:file:bg-gray-500"
               onChange={(e)=>setVideoUrl(e.target.files[0])}
             />
+            {videoPreviewUrl ? (
+              <video
+                key={videoPreviewUrl}
+                src={videoPreviewUrl}
+                controls
+                playsInline
+                className="mt-3 w-full max-h-72 rounded-md bg-black"
+              />
+            ) : (
+              <p className="mt-2 text-sm text-gray-500">No video has been uploaded for this lecture yet.</p>
+            )}
           </div>
 
           {/* Toggle */}
