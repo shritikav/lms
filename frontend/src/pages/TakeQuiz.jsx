@@ -49,6 +49,25 @@ function TakeQuiz() {
     }
   }
 
+  const downloadCertificate = async () => {
+    try {
+      const response = await axios.get(`${serverUrl}/api/certificate/${courseId}`, {
+        withCredentials: true,
+        responseType: 'blob'
+      })
+      const fileUrl = URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = fileUrl
+      link.download = `${courseTitle}-certificate.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(fileUrl)
+    } catch {
+      toast.error('Could not download your certificate. Complete every lecture and pass the quiz first.')
+    }
+  }
+
   if (loading) return <p className="p-10 text-center">Loading quiz…</p>
 
   return (
@@ -66,6 +85,21 @@ function TakeQuiz() {
             <div className="rounded-xl bg-white p-5 shadow-sm">
               <p className="text-lg font-semibold">Your score: {result.score} / {result.total}</p>
               <p className="text-gray-600">{Math.round((result.score / result.total) * 100)}% correct</p>
+              {result.passed ? (
+                <div className="mt-4 rounded-lg bg-green-50 p-4 text-green-800">
+                  <p className="font-semibold">You passed! Your course certificate is ready.</p>
+                  <button onClick={downloadCertificate} className="mt-3 rounded-lg bg-green-700 px-4 py-2 font-medium text-white">
+                    Download certificate PDF
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-4 rounded-lg bg-amber-50 p-4 text-amber-900">
+                  <p>You need {result.passPercent}% to pass. Review the course and try again.</p>
+                  <button onClick={() => { setResult(null); setAnswers(Array(questions.length).fill(null)); }} className="mt-3 rounded-lg bg-indigo-700 px-4 py-2 font-medium text-white">
+                    Try quiz again
+                  </button>
+                </div>
+              )}
             </div>
             {result.results.map((item, index) => (
               <article key={index} className={`rounded-xl border bg-white p-5 ${item.correct ? 'border-green-200' : 'border-red-200'}`}>

@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { FaPlayCircle } from 'react-icons/fa';
 import { FaArrowLeftLong } from "react-icons/fa6";
+import { FaCheckCircle } from "react-icons/fa";
 import { toast } from 'react-toastify';
 import { serverUrl } from '../App';
 
@@ -18,6 +19,8 @@ function ViewLecture() {
   const [selectedLecture, setSelectedLecture] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hasFullAccess, setHasFullAccess] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [savingCompletion, setSavingCompletion] = useState(false);
   const previewOnly = location.pathname.startsWith('/preview/');
 
   const courseCreator = userData?._id === (selectedCourse?.creator?._id || selectedCourse?.creator)
@@ -39,9 +42,20 @@ function ViewLecture() {
           );
           availableLectures = result.data.lectures || [];
           if (!cancelled) setHasFullAccess(true);
+          if (userData?.role === 'student') {
+            try {
+              const progressResult = await axios.get(`${serverUrl}/api/progress/${courseId}`, { withCredentials: true });
+              if (!cancelled) setProgress(progressResult.data);
+            } catch (progressError) {
+              if (!cancelled) toast.error(progressError.response?.data?.message || 'Could not load course progress.');
+            }
+          }
         } else {
           availableLectures = (selectedCourse.lectures || []).filter(lecture => lecture.isPreviewFree);
-          if (!cancelled) setHasFullAccess(false);
+          if (!cancelled) {
+            setHasFullAccess(false);
+            setProgress(null);
+          }
         }
 
         if (!cancelled) {
@@ -52,6 +66,7 @@ function ViewLecture() {
         if (!cancelled && !previewOnly && error.response?.status === 403) {
           const previewLectures = (selectedCourse.lectures || []).filter(lecture => lecture.isPreviewFree);
           setHasFullAccess(false);
+          setProgress(null);
           setLectures(previewLectures);
           setSelectedLecture(previewLectures[0] || null);
         } else if (!cancelled) {
@@ -66,7 +81,47 @@ function ViewLecture() {
 
     loadLectures();
     return () => { cancelled = true; };
-  }, [selectedCourse, previewOnly, courseId]);
+  }, [selectedCourse, previewOnly, courseId, userData?.role]);
+
+  const markLectureComplete = async () => {
+    if (!selectedLecture || savingCompletion) return;
+    setSavingCompletion(true);
+    try {
+      const result = await axios.post(
+        `${serverUrl}/api/progress/${courseId}/lectures/${selectedLecture._id}/complete`,
+        {},
+        { withCredentials: true }
+      );
+      setProgress(result.data);
+      toast.success('Lecture marked complete.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not save lecture completion.');
+    } finally {
+      setSavingCompletion(false);
+    }
+  };
+
+  const downloadCertificate = async () => {
+    try {
+      const response = await axios.get(`${serverUrl}/api/certificate/${courseId}`, {
+        withCredentials: true,
+        responseType: 'blob'
+      });
+      const fileUrl = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = fileUrl;
+      link.download = `${selectedCourse?.title || 'course'}-certificate.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(fileUrl);
+    } catch (error) {
+      toast.error('Could not download your certificate. Complete every lecture and pass the quiz first.');
+    }
+  };
+
+  const completedLectureIds = new Set(progress?.completedLectureIds || []);
+  const selectedLectureIsComplete = selectedLecture && completedLectureIds.has(String(selectedLecture._id));
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 flex flex-col md:flex-row gap-6">
@@ -93,6 +148,39 @@ function ViewLecture() {
         </div>
 
         <h2 className="text-lg font-semibold text-gray-800">{selectedLecture?.lectureTitle}</h2>
+        {hasFullAccess && userData?.role === 'student' && selectedLecture && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              onClick={markLectureComplete}
+              disabled={savingCompletion || selectedLectureIsComplete}
+              className="rounded-lg bg-indigo-700 px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {selectedLectureIsComplete ? 'Lecture completed' : savingCompletion ? 'Saving…' : 'Mark lecture complete'}
+            </button>
+            {selectedLectureIsComplete && <FaCheckCircle className="text-green-600" aria-label="Completed" />}
+          </div>
+        )}
+        {hasFullAccess && userData?.role === 'student' && progress && (
+          <div className="mt-5 rounded-xl border bg-gray-50 p-4">
+            <p className="font-semibold text-gray-800">
+              Lecture progress: {progress.completedLectureIds.length} / {lectures.length}
+            </p>
+            {!progress.allLecturesCompleted ? (
+              <p className="mt-1 text-sm text-gray-600">Mark each lecture complete to unlock the course quiz.</p>
+            ) : !progress.quizPassed ? (
+              <button onClick={() => navigate(`/quiz/${courseId}`)} className="mt-3 rounded-lg bg-indigo-700 px-4 py-2 font-medium text-white">
+                All lectures complete — take the quiz
+              </button>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <p className="text-sm font-medium text-green-700">Course complete and quiz passed!</p>
+                <button onClick={downloadCertificate} className="rounded-lg bg-green-700 px-4 py-2 font-medium text-white">
+                  Download certificate PDF
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="w-full md:w-1/3 bg-white rounded-2xl shadow-md p-6 border border-gray-200 h-fit">
@@ -110,7 +198,10 @@ function ViewLecture() {
                 }`}
               >
                 <span className="text-sm font-semibold text-gray-800">{lecture.lectureTitle}</span>
-                <FaPlayCircle className="text-black text-xl" />
+                <span className="flex items-center gap-2">
+                  {hasFullAccess && completedLectureIds.has(String(lecture._id)) && <FaCheckCircle className="text-green-600" />}
+                  <FaPlayCircle className="text-black text-xl" />
+                </span>
               </button>
             ))
           ) : (

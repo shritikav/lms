@@ -1,4 +1,7 @@
 import Course from "../models/courseModel.js"
+import User from "../models/userModel.js"
+
+export const QUIZ_PASS_PERCENT = 70
 
 const quizSchema = {
     type: "OBJECT",
@@ -146,10 +149,17 @@ export const getManageQuiz = async (req, res) => {
 }
 
 const findEnrolledCourse = async (courseId, studentId) => {
-    const course = await Course.findOne({ _id: courseId, enrolledStudents: studentId })
+    const course = await Course.findOne({ _id: courseId, enrolledStudents: studentId }).select("title lectures quiz")
     if (!course) return { error: { status: 404, message: "Course not found or you are not enrolled in it." } }
     if (!course.quiz?.length) return { error: { status: 404, message: "This course does not have a quiz yet." } }
-    return { course }
+    const user = await User.findById(studentId).select("courseProgress")
+    const progress = user?.courseProgress?.find(item => item.course.toString() === courseId.toString())
+    const completedIds = new Set((progress?.completedLectures || []).map(id => id.toString()))
+    const allLecturesCompleted = course.lectures.length > 0 && course.lectures.every(id => completedIds.has(id.toString()))
+    if (!allLecturesCompleted) {
+        return { error: { status: 403, message: "Complete every lecture before taking the quiz." } }
+    }
+    return { course, user, progress }
 }
 
 export const getQuiz = async (req, res) => {
@@ -170,7 +180,7 @@ export const submitQuiz = async (req, res) => {
         if (!Array.isArray(answers)) return res.status(400).json({ message: "Submit one answer per quiz question." })
         const result = await findEnrolledCourse(req.params.courseId, req.userId)
         if (result.error) return res.status(result.error.status).json({ message: result.error.message })
-        const { course } = result
+        const { course, user, progress } = result
         if (answers.length !== course.quiz.length) return res.status(400).json({ message: "Submit one answer per quiz question." })
         if (answers.some(answer => !Number.isInteger(Number(answer)) || Number(answer) < 0 || Number(answer) > 3)) {
             return res.status(400).json({ message: "Choose an answer for every question." })
@@ -188,7 +198,20 @@ export const submitQuiz = async (req, res) => {
             }
         })
         const score = review.filter(item => item.correct).length
-        return res.status(200).json({ score, total: review.length, results: review })
+        const passed = score / review.length >= QUIZ_PASS_PERCENT / 100
+        if (passed) {
+            let courseProgress = progress
+            if (!courseProgress) {
+                user.courseProgress.push({ course: course._id, completedLectures: course.lectures })
+                courseProgress = user.courseProgress[user.courseProgress.length - 1]
+            }
+            courseProgress.quizPassed = true
+            courseProgress.quizScore = score
+            courseProgress.quizTotal = review.length
+            courseProgress.quizPassedAt = new Date()
+            await user.save()
+        }
+        return res.status(200).json({ score, total: review.length, passed, passPercent: QUIZ_PASS_PERCENT, results: review })
     } catch (error) {
         console.error("Quiz submit error:", error)
         return res.status(500).json({ message: "Failed to check quiz answers." })
