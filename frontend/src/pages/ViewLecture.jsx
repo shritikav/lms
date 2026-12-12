@@ -47,7 +47,14 @@ function ViewLecture() {
               const progressResult = await axios.get(`${serverUrl}/api/progress/${courseId}`, { withCredentials: true });
               if (!cancelled) setProgress(progressResult.data);
             } catch (progressError) {
-              if (!cancelled) toast.error(progressError.response?.data?.message || 'Could not load course progress.');
+              if (!cancelled) {
+                const message = progressError.response?.status === 404
+                  ? 'Course progress API was not found. Redeploy the latest backend on Render.'
+                  : !progressError.response
+                    ? 'Could not reach the progress API. Check the Render deployment and CLIENT_URL settings.'
+                    : progressError.response.data?.message || 'Could not load course progress.';
+                toast.error(message);
+              }
             }
           }
         } else {
