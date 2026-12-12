@@ -7,7 +7,7 @@ import { FaArrowLeftLong } from "react-icons/fa6";
 import img from "../assets/empty.jpg"
 import Card from "../components/Card.jsx"
 import { setSelectedCourseData } from '../redux/courseSlice';
-import { FaLock, FaPlayCircle } from "react-icons/fa";
+import { FaPlayCircle } from "react-icons/fa";
 import { toast } from 'react-toastify';
 import { FaStar } from "react-icons/fa6";
 
@@ -56,6 +56,17 @@ function ViewCourse() {
   // Usage:
   const avgRating = calculateAverageRating(selectedCourseData?.reviews);
   console.log("Average Rating:", avgRating);
+
+  const courseCreatorId = selectedCourseData?.creator?._id || selectedCourseData?.creator;
+  const isCourseCreator = Boolean(userData?._id && String(courseCreatorId) === String(userData._id));
+  const isEnrolled = Boolean(userData?.enrolledCourses?.some(enrollment =>
+    String(enrollment?._id || enrollment) === String(courseId)
+  ));
+  const canSeeAllLectures = isCourseCreator || isEnrolled;
+  const allLectures = selectedCourseData?.lectures || [];
+  const visibleLectures = canSeeAllLectures
+    ? allLectures
+    : allLectures.filter(lecture => lecture.isPreviewFree);
 
 
 
@@ -219,34 +230,33 @@ function ViewCourse() {
           {/* Left Side - Curriculum */}
           <div className="bg-white w-full md:w-2/5 p-6 rounded-2xl shadow-lg border border-gray-200">
             <h2 className="text-xl font-bold mb-1 text-gray-800">Course Curriculum</h2>
-            <p className="text-sm text-gray-500 mb-4">{selectedCourseData?.lectures?.length} Lectures</p>
+            <p className="text-sm text-gray-500 mb-4">
+              {canSeeAllLectures ? `${visibleLectures.length} Lectures` : `${visibleLectures.length} Preview Lectures`}
+            </p>
 
             <div className="flex flex-col gap-3">
-              {selectedCourseData?.lectures?.map((lecture, index) => (
+              {visibleLectures.length ? visibleLectures.map((lecture, index) => (
                 <button
                   key={index}
-                  disabled={!lecture.isPreviewFree}
-                  onClick={() => {
-                    if (lecture.isPreviewFree) {
-                      setSelectedLecture(lecture);
-                    }
-                  }}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-200 text-left ${lecture.isPreviewFree
-                    ? "hover:bg-gray-100 cursor-pointer border-gray-300"
-                    : "cursor-not-allowed opacity-60 border-gray-200"
-                    } ${selectedLecture?.lectureTitle === lecture.lectureTitle
+                  onClick={() => setSelectedLecture(lecture)}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-200 text-left hover:bg-gray-100 cursor-pointer border-gray-300 ${selectedLecture?.lectureTitle === lecture.lectureTitle
                       ? "bg-gray-100 border-gray-400"
                       : ""
                     }`}
                 >
                   <span className="text-lg text-gray-700">
-                    {lecture.isPreviewFree ? <FaPlayCircle /> : <FaLock />}
+                    <FaPlayCircle />
                   </span>
                   <span className="text-sm font-medium text-gray-800">
                     {lecture.lectureTitle}
                   </span>
                 </button>
-              ))}
+              )) : (
+                <p className="text-sm text-gray-500">No free preview lectures are available for this course.</p>
+              )}
+              {!canSeeAllLectures && visibleLectures.length < allLectures.length && (
+                <p className="mt-2 text-sm text-gray-500">Enroll in the course to watch the remaining lectures.</p>
+              )}
             </div>
           </div>
 
