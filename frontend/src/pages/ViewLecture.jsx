@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -17,17 +17,8 @@ function ViewLecture() {
   const [lectures, setLectures] = useState([]);
   const [selectedLecture, setSelectedLecture] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const hasFullAccess = useMemo(() => {
-    if (location.pathname.startsWith('/preview/')) return false;
-    if (!selectedCourse || !userData?._id) return false;
-    const creatorId = selectedCourse.creator?._id || selectedCourse.creator;
-    const isCreator = String(creatorId) === String(userData._id);
-    const isEnrolled = userData.enrolledCourses?.some(enrollment =>
-      String(enrollment?._id || enrollment) === String(courseId)
-    );
-    return isCreator || isEnrolled;
-  }, [selectedCourse, userData, courseId, location.pathname]);
+  const [hasFullAccess, setHasFullAccess] = useState(false);
+  const previewOnly = location.pathname.startsWith('/preview/');
 
   const courseCreator = userData?._id === (selectedCourse?.creator?._id || selectedCourse?.creator)
     ? userData
@@ -41,14 +32,16 @@ function ViewLecture() {
       setLoading(true);
       try {
         let availableLectures;
-        if (hasFullAccess) {
+        if (!previewOnly) {
           const result = await axios.get(
             `${serverUrl}/api/course/getcourselectures/${courseId}`,
             { withCredentials: true }
           );
           availableLectures = result.data.lectures || [];
+          if (!cancelled) setHasFullAccess(true);
         } else {
           availableLectures = (selectedCourse.lectures || []).filter(lecture => lecture.isPreviewFree);
+          if (!cancelled) setHasFullAccess(false);
         }
 
         if (!cancelled) {
@@ -56,7 +49,12 @@ function ViewLecture() {
           setSelectedLecture(availableLectures[0] || null);
         }
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && !previewOnly && error.response?.status === 403) {
+          const previewLectures = (selectedCourse.lectures || []).filter(lecture => lecture.isPreviewFree);
+          setHasFullAccess(false);
+          setLectures(previewLectures);
+          setSelectedLecture(previewLectures[0] || null);
+        } else if (!cancelled) {
           setLectures([]);
           setSelectedLecture(null);
           toast.error(error.response?.data?.message || 'Could not load course lectures.');
@@ -68,7 +66,7 @@ function ViewLecture() {
 
     loadLectures();
     return () => { cancelled = true; };
-  }, [selectedCourse, hasFullAccess, courseId]);
+  }, [selectedCourse, previewOnly, courseId]);
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 flex flex-col md:flex-row gap-6">
