@@ -29,7 +29,9 @@ import SearchWithAI from './pages/SearchWithAI'
 import QuizGenerator from './pages/admin/QuizGenerator'
 import TakeQuiz from './pages/TakeQuiz'
 
-export const serverUrl = ""
+// Set VITE_API_URL in production (for example, to the Render backend URL).
+// Local development can keep using the Vite proxy with an empty value.
+export const serverUrl = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "")
 
 function App() {
 

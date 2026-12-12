@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { FaArrowLeftLong } from "react-icons/fa6";
+import { serverUrl } from "../App";
 
 function EnrolledCourse() {
   const navigate = useNavigate();
@@ -12,7 +13,7 @@ function EnrolledCourse() {
     const fetchEnrolledCourses = async () => {
       try {
         const res = await axios.get(
-          "http://localhost:8000/api/user/enrolled-courses",
+          `${serverUrl}/api/user/enrolled-courses`,
           { withCredentials: true }
         );
         setCourses(res.data);

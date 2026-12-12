@@ -39,8 +39,21 @@ app.use(
     })
 );
 
+const allowedOrigins = (process.env.CLIENT_URL || "")
+    .split(",")
+    .map(origin => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean)
+allowedOrigins.push("http://localhost:5173")
+
 app.use(cors({
-    origin: "http://localhost:5173",
+    origin: (origin, callback) => {
+        // Allow requests without an Origin header (such as health checks), local dev,
+        // and the deployed frontend URL(s) configured in CLIENT_URL.
+        if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ""))) {
+            return callback(null, true)
+        }
+        return callback(new Error("Origin not allowed by CORS"))
+    },
     credentials: true,
 }))
 
