@@ -215,7 +215,7 @@ function AddCourses() {
           {/* Thumbnail */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Course Thumbnail</label>
-            <input type="file" ref={thumb} hidden className="w-full border px-4 py-2 rounded-md" onChange={handleThumbnail} accept='image/*' />
+            <input type="file" ref={thumb} hidden className="w-full border px-4 py-2 rounded-md" onChange={handleThumbnail} accept=".png,image/png,image/*" />
           </div>
 
           <div className='relative w-[300px]
