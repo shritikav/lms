@@ -10,6 +10,7 @@ import { setSelectedCourseData } from '../redux/courseSlice';
 import { FaPlayCircle } from "react-icons/fa";
 import { toast } from 'react-toastify';
 import { FaStar } from "react-icons/fa6";
+import { FaLock } from "react-icons/fa";
 
 
 function ViewCourse() {
@@ -64,7 +65,7 @@ function ViewCourse() {
   ));
   const canSeeAllLectures = isCourseCreator || isEnrolled;
   const allLectures = selectedCourseData?.lectures || [];
-  const visibleLectures = canSeeAllLectures
+  const playableLectures = canSeeAllLectures
     ? allLectures
     : allLectures.filter(lecture => lecture.isPreviewFree);
 
@@ -231,15 +232,18 @@ function ViewCourse() {
           <div className="bg-white w-full md:w-2/5 p-6 rounded-2xl shadow-lg border border-gray-200">
             <h2 className="text-xl font-bold mb-1 text-gray-800">Course Curriculum</h2>
             <p className="text-sm text-gray-500 mb-4">
-              {canSeeAllLectures ? `${visibleLectures.length} Lectures` : `${visibleLectures.length} Preview Lectures`}
+              {allLectures.length} Lectures
             </p>
 
             <div className="flex flex-col gap-3">
-              {visibleLectures.length ? visibleLectures.map((lecture, index) => (
+              {allLectures.length ? allLectures.map((lecture, index) => {
+                const canPlayLecture = canSeeAllLectures || lecture.isPreviewFree;
+                return (
                 <button
                   key={index}
-                  onClick={() => setSelectedLecture(lecture)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-lg border transition-all duration-200 text-left hover:bg-gray-100 cursor-pointer border-gray-300 ${selectedLecture?.lectureTitle === lecture.lectureTitle
+                  onClick={() => canPlayLecture && setSelectedLecture(lecture)}
+                  disabled={!canPlayLecture}
+                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-lg border transition-all duration-200 text-left border-gray-300 ${canPlayLecture ? 'hover:bg-gray-100 cursor-pointer' : 'cursor-not-allowed opacity-70'} ${selectedLecture?.lectureTitle === lecture.lectureTitle
                       ? "bg-gray-100 border-gray-400"
                       : ""
                     }`}
@@ -250,11 +254,16 @@ function ViewCourse() {
                   <span className="text-sm font-medium text-gray-800">
                     {lecture.lectureTitle}
                   </span>
+                  {canPlayLecture ? (
+                    <FaPlayCircle className="shrink-0 text-gray-700" />
+                  ) : (
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-gray-500"><FaLock /> Locked</span>
+                  )}
                 </button>
-              )) : (
-                <p className="text-sm text-gray-500">No free preview lectures are available for this course.</p>
+              )}) : (
+                <p className="text-sm text-gray-500">No lectures have been added to this course yet.</p>
               )}
-              {!canSeeAllLectures && visibleLectures.length < allLectures.length && (
+              {!canSeeAllLectures && playableLectures.length < allLectures.length && (
                 <p className="mt-2 text-sm text-gray-500">Enroll in the course to watch the remaining lectures.</p>
               )}
             </div>
